@@ -10,7 +10,7 @@
 # (denero@cs.berkeley.edu) and Dan Klein (klein@cs.berkeley.edu).
 # Student side autograding was added by Brad Miller, Nick Hay, and
 # Pieter Abbeel (pabbeel@cs.berkeley.edu).
-
+from PIL.ImageChops import difference
 
 from game import *
 from learningAgents import ReinforcementAgent
@@ -43,6 +43,8 @@ class QLearningAgent(ReinforcementAgent):
         ReinforcementAgent.__init__(self, **args)
 
         "*** YOUR CODE HERE ***"
+        self.qValues = util.Counter() # counter e un dict care returneaza 0.0 daca e gol
+
 
     def getQValue(self, state, action):
         """
@@ -51,7 +53,7 @@ class QLearningAgent(ReinforcementAgent):
           or the Q node value otherwise
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return self.qValues[(state, action)]
 
 
     def computeValueFromQValues(self, state):
@@ -62,7 +64,15 @@ class QLearningAgent(ReinforcementAgent):
           terminal state, you should return a value of 0.0.
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        actions = self.getLegalActions(state)
+        if not actions:
+            return 0.0
+        maxQ = -math.inf
+        for action in actions:
+            qValue = self.getQValue(state, action)
+            if qValue > maxQ:
+                maxQ = qValue
+        return maxQ
 
     def computeActionFromQValues(self, state):
         """
@@ -70,8 +80,17 @@ class QLearningAgent(ReinforcementAgent):
           are no legal actions, which is the case at the terminal state,
           you should return None.
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        actions = self.getLegalActions(state)
+        if not actions:
+            return None
+        maxQ = self.computeValueFromQValues(state)
+        bestActions = list()
+        for action in actions:
+            qValue = self.getQValue(state, action)
+            if qValue == maxQ:
+                bestActions.append(action)
+        return random.choice(bestActions) # daca nu ar fi random agentul ar repeta aceeasi actiune in acest caz
+                                        # chiar daca restul sunt la fel de bune
 
     def getAction(self, state):
         """
@@ -86,10 +105,16 @@ class QLearningAgent(ReinforcementAgent):
         """
         # Pick Action
         legalActions = self.getLegalActions(state)
+        if not legalActions:
+            return None
         action = None
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
-
+        probability = self.epsilon
+        result = util.flipCoin(probability)
+        if result :
+            action = random.choice(legalActions)
+        else :
+            action = self.computeActionFromQValues(state)
         return action
 
     def update(self, state, action, nextState, reward):
@@ -102,7 +127,10 @@ class QLearningAgent(ReinforcementAgent):
           it will be called on your behalf
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        oldQ = self.getQValue(state, action)
+        nextQ = self.computeValueFromQValues(nextState)
+        newQ = (1-self.alpha) * oldQ + self.alpha * (reward + self.discount * nextQ)
+        self.qValues[(state, action)] = newQ
 
     def getPolicy(self, state):
         return self.computeActionFromQValues(state)
@@ -165,14 +193,21 @@ class ApproximateQAgent(PacmanQAgent):
           where * is the dotProduct operator
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        features = self.featExtractor.getFeatures(state, action)
+        q_value = 0.0
+        for f in features:
+            q_value += features[f] * self.weights[f]
+        return q_value
 
     def update(self, state, action, nextState, reward):
         """
            Should update your weights based on transition
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        difference = reward + self.discount * self.getValue(nextState) - self.getQValue(state, action)
+        features = self.featExtractor.getFeatures(state, action)
+        for f in features:
+            self.weights[f] += self.alpha * difference * features[f]
 
     def final(self, state):
         "Called at the end of each game."
